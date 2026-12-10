@@ -46,12 +46,13 @@ Local `file:///` URIs are accepted. The app uses the existing Wayland session; i
 does not start or modify Niri/Dank. A missing config is fine.
 
 ```sh
-make install                    # ~/.local/bin and ~/.local/share
-make install PREFIX=/usr/local  # Requires suitable permissions
-make uninstall
+task install                    # ~/.local/bin and ~/.local/share
+task install PREFIX=/usr/local  # Requires suitable permissions
+task uninstall
 ```
 
-Ensure `~/.local/bin` is on PATH. The desktop entry advertises `inode/directory`
+These commands use [Go Task](https://taskfile.dev/) v3. Run `task --list` to see
+the available tasks. Ensure `~/.local/bin` is on PATH. The desktop entry advertises `inode/directory`
 and can be selected in “Open With”; installation **does not set a default file manager**.
 `DESTDIR` is supported for packaging. GTK handles output changes and scaling.
 

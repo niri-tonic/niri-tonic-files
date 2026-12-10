@@ -6,10 +6,10 @@ Requires the [build dependencies](../README.md#build-and-run), Node.js 22+, npm,
 and Python 3 with PyYAML for the workflow checks.
 
 ```sh
-make check                     # Rust formatting, Clippy, tests and desktop entry
-make check-ci                  # Workflow policy fixtures
-make filen                     # Install locked SDK dependencies
-make check-filen check-google-drive
+task check                     # Rust formatting, Clippy, tests and desktop entry
+task check-ci                  # Workflow policy fixtures
+task filen                     # Install locked SDK dependencies
+task check-filen check-google-drive
 python3 scripts/check-connectors.py --protocol-only
 cargo build --release --locked
 GDK_BACKEND=wayland ./target/release/niri-tonic-files --smoke-test
@@ -20,7 +20,7 @@ configuration, navigation, collisions, cancellation, archive/restore, links,
 non-UTF-8 paths and connector transfers. Adapter tests use injected SDK/HTTP
 responses and local OAuth callback listeners; they do not use cloud accounts.
 
-When changing `cliff.toml`, run `make check-changelog` with git-cliff 2.14.2 on
+When changing `cliff.toml`, run `task check-changelog` with git-cliff 2.14.2 on
 PATH (or set `GIT_CLIFF` to its executable). This renders first-release and
 multi-release fixtures, including empty groups and filtered commits, to catch
 formatting errors in generated notes before release preparation.
