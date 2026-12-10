@@ -111,6 +111,11 @@ a file.** Control-click selects without opening. Right-click a selection or empt
 space for file actions. Rename uses the same headerless dialog as file/folder
 creation, prefilled with the current name. Collisions are reported without replacing files.
 
+By default, panes list folders first, then files, each group in alphabetical order.
+Right-click an item or blank space and choose **Sort date** to show the most recently
+modified entries first within each group. Choose **Sort name** to return to A–Z.
+The choice applies to all panes in the window.
+
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+A | Select all items in the active pane |

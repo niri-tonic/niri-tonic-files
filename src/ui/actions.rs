@@ -1,7 +1,7 @@
 use super::Ui;
 use crate::{
     associations,
-    config::Favorite,
+    config::{Favorite, Sort},
     connector::{Connector, Context, DeleteMode},
     locations as local,
 };
@@ -44,6 +44,8 @@ const ACTIONS: &[&str] = &[
     "parent",
     "close-column",
     "refresh",
+    "sort-date",
+    "sort-name",
     "hidden",
     "animations",
     "select-all",
@@ -283,6 +285,11 @@ impl Ui {
             ),
             ("View Archives", "archives"),
         ]);
+        let next_sort = match self.config.borrow().view.sort {
+            Sort::Name => ("Sort date", "sort-date"),
+            Sort::Modified | Sort::Size => ("Sort name", "sort-name"),
+        };
+        add_section(&[next_sort]);
         self.show_menu(&menu, anchor, x, y, "File actions")
     }
 
@@ -441,6 +448,16 @@ impl Ui {
                 }
             }
             "refresh" => self.refresh_panes(),
+            "sort-date" | "sort-name" => {
+                {
+                    let mut config = self.config.borrow_mut();
+                    let by_date = action == "sort-date";
+                    config.view.sort = if by_date { Sort::Modified } else { Sort::Name };
+                    config.view.descending = by_date;
+                    config.view.folders_first = true;
+                }
+                self.rebuild(false);
+            }
             "hidden" => {
                 let hidden = self.config.borrow().view.hidden;
                 self.config.borrow_mut().view.hidden = !hidden;
