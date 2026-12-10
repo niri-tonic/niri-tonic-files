@@ -121,7 +121,7 @@ creation, prefilled with the current name. Collisions are reported without repla
 | Ctrl+Shift+click | Add the range between the selection anchor and this item |
 | Ctrl+F | Toggle selected folders in favorites, or the current folder if no folders are selected |
 | Ctrl+T | Add a pane showing the current folder when fewer than two are open; otherwise close the active pane |
-| Ctrl+Escape | Close the application |
+| Alt+F4 | Close the application |
 
 Text fields retain normal editing controls; Tab and arrow keys navigate widget
 focus. Clicking blank space clears the selection. Rows show modification dates
