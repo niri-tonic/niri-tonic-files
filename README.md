@@ -106,7 +106,7 @@ are used throughout. Set `navigation.animations: false` in YAML to disable anima
 
 ## Interaction
 
-There is no window header or menu bar. **One click opens a folder; two clicks open
+The small × in the upper-left corner closes the application. **One click opens a folder; two clicks open
 a file.** Control-click selects without opening. Right-click a selection or empty
 space for file actions. Rename uses the same headerless dialog as file/folder
 creation, prefilled with the current name. Collisions are reported without replacing files.

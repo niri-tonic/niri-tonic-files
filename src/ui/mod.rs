@@ -79,6 +79,13 @@ impl Ui {
         window.add_css_class("tonic");
         let layout = gtk::Box::new(gtk::Orientation::Vertical, theme.metrics.spacing as i32);
         layout.add_css_class("app-content");
+        let close = gtk::Button::from_icon_name("window-close-symbolic");
+        close.add_css_class("close-control");
+        close.set_halign(gtk::Align::Start);
+        close.set_tooltip_text(Some("Close application (Alt+F4)"));
+        close.update_property(&[gtk::accessible::Property::Label("Close application")]);
+        close.set_action_name(Some("win.quit"));
+        layout.append(&close);
         let workspace = gtk::Grid::builder()
             .column_homogeneous(true)
             .column_spacing(theme.metrics.spacing as i32)
