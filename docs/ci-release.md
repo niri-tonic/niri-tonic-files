@@ -114,7 +114,7 @@ HTTPS credential), separate from the job and release-App tokens.
 1. Confirm that the `main` branch CI has passed.
 2. Configure the App settings above.
 3. Open the repository's **Actions → release → Run workflow**.
-4. Select branch `main`. Leave `initial-release` unchecked for subsequent releases.
+4. Select branch `main` and run the workflow.
 5. The pipeline qualifies AMD64 and ARM64 artifacts, then prepares the next release.
 6. The annotated tag triggers verification and GitHub Release publication.
 

@@ -174,8 +174,8 @@ or cancellation. See [architecture](docs/architecture.md) for operation guarante
 Branch CI builds and tests affected native AMD64/ARM64 binaries. The release
 workflow qualifies its own archives and publishes them from annotated tags.
 Scheduled maintenance runs independently.
-See [CI setup and first release](docs/ci-release.md) for App/bot credentials,
-the explicit initial 1.0.0 release, artifact retention and platform requirements.
+See [CI and binary releases](docs/ci-release.md) for App/bot credentials,
+release preparation, artifact retention and platform requirements.
 
 See [testing](docs/validation.md) for local checks, desktop scenarios and validation
 limits, [architecture](docs/architecture.md) for implementation details, and

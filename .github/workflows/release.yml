@@ -3,11 +3,6 @@ on:
   push:
     tags: ['*']
   workflow_dispatch:
-    inputs:
-      initial-release:
-        description: Prepare 1.0.0 when no earlier stable tag exists
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -46,7 +41,6 @@ jobs:
           before: ${{ github.event.before }}
           source-sha: ${{ steps.checkout.outputs.commit }}
           mode: ${{ github.event_name == 'workflow_dispatch' && 'prepare' || '' }}
-          initial-release: ${{ inputs.initial-release || false }}
           config: cliff.toml
           output: .build/plan.json
       - name: Retain execution plan
