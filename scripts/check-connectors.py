@@ -354,7 +354,7 @@ def gui_check(mixed=False):
             screenshot("NIRI_TONIC_CONNECTORS_SCREENSHOT")
             # Restart proves the saved URI is consumed, not just an in-memory favorite.
             pointer(listing(), blank=True)
-            ctrl("Escape")
+            keys("-M", "alt", "-k", "F4", "-m", "alt")
             process.wait(timeout=10)
             assert process.returncode == 0
             start()
@@ -372,7 +372,7 @@ def gui_check(mixed=False):
             activate("Open Parent Folder")
             wait(lambda: current() == favorite_root, "favorite parent")
             pointer(listing(), blank=True)
-            ctrl("Escape")
+            keys("-M", "alt", "-k", "F4", "-m", "alt")
             process.wait(timeout=10)
             assert process.returncode == 0
             print(f"CONNECTORS GUI PASS (Filen + {second_type}): two offline accounts, recursive roundtrip, numbering, rename/archive/restore/delete, failed/successful move ordering, read-only/disabled instances, private open and persisted favorite")
