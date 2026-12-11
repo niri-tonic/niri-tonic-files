@@ -66,7 +66,7 @@ or recovery from provider Trash).
 Rust connector tests inject a local RPC executable. Live authentication, encrypted
 service transfers and external-client races remain unverified.
 
-Scoped overrides in `package.json` select Axios 0.34.0 and elliptic 6.6.1 because
+Scoped overrides in `package.json` select Axios 1.22.0 and elliptic 6.6.1 because
 the SDK's dependency ranges retain older vulnerable versions. Compatibility tests
 cover the SDK's Axios interface, EC key conversion and RSA DER/PEM conversion.
 The adapter uses the SDK's native Node HTTP transport and RSA account keys.
