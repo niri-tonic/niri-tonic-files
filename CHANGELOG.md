@@ -4,6 +4,16 @@ All notable changes are documented here using Keep a Changelog and Semantic Vers
 
 ## Unreleased
 
+## [1.1.1] - 2026-12-11
+
+### Fixed
+
+- Lock the Axios 1 runtime used by Filen
+- Update rust crate notify to v9
+- Lock notify 9 for reproducible builds
+
+[1.1.1]: https://github.com/niri-tonic/niri-tonic-files/compare/1.1.0...1.1.1
+
 ## [1.1.0] - 2026-12-10
 
 ### Added
