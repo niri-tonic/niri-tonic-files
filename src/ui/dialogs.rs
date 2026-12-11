@@ -26,7 +26,12 @@ impl Ui {
         let label = gtk::Label::new(Some(description));
         label.set_wrap(true);
         label.set_xalign(0.0);
-        layout.append(&label);
+        let handle = gtk::WindowHandle::builder()
+            .child(&label)
+            .hexpand(true)
+            .build();
+        handle.set_cursor_from_name(Some("grab"));
+        layout.append(&handle);
         let entry = gtk::Entry::builder()
             .text(initial)
             .hexpand(true)

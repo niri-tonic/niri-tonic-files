@@ -1,6 +1,6 @@
 use gtk::gdk;
 
-/// Application commands use exactly Control. Lock/NumLock do not affect them.
+/// Match exact shortcut modifiers, ignoring Lock/NumLock.
 pub(super) fn command(key: gdk::Key, modifiers: gdk::ModifierType) -> Option<&'static str> {
     let relevant = gdk::ModifierType::CONTROL_MASK
         | gdk::ModifierType::SHIFT_MASK
@@ -8,7 +8,11 @@ pub(super) fn command(key: gdk::Key, modifiers: gdk::ModifierType) -> Option<&'s
         | gdk::ModifierType::SUPER_MASK
         | gdk::ModifierType::META_MASK
         | gdk::ModifierType::HYPER_MASK;
-    if modifiers & relevant != gdk::ModifierType::CONTROL_MASK {
+    let modifiers = modifiers & relevant;
+    if key == gdk::Key::F4 && modifiers == gdk::ModifierType::ALT_MASK {
+        return Some("quit");
+    }
+    if modifiers != gdk::ModifierType::CONTROL_MASK {
         return None;
     }
     match key.to_lower() {
@@ -19,7 +23,6 @@ pub(super) fn command(key: gdk::Key, modifiers: gdk::ModifierType) -> Option<&'s
         gdk::Key::f => Some("favorite"),
         gdk::Key::t => Some("toggle-column"),
         gdk::Key::r => Some("refresh"),
-        gdk::Key::Escape => Some("quit"),
         _ => None,
     }
 }
@@ -81,6 +84,8 @@ mod tests {
         assert_eq!(command(gdk::Key::t, M::CONTROL_MASK), Some("toggle-column"));
         assert_eq!(command(gdk::Key::r, M::CONTROL_MASK), Some("refresh"));
         assert_eq!(command(gdk::Key::r, M::CONTROL_MASK | M::SHIFT_MASK), None);
-        assert_eq!(command(gdk::Key::Escape, M::CONTROL_MASK), Some("quit"));
+        assert_eq!(command(gdk::Key::Escape, M::CONTROL_MASK), None);
+        assert_eq!(command(gdk::Key::F4, M::ALT_MASK), Some("quit"));
+        assert_eq!(command(gdk::Key::F4, M::ALT_MASK | M::SHIFT_MASK), None);
     }
 }

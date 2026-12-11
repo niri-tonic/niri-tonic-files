@@ -37,7 +37,8 @@ pub struct Ui {
     status: gtk::Label,
     progress: gtk::ProgressBar,
     cancel: gtk::Button,
-    jobbar: gtk::Box,
+    notification: gtk::Box,
+    hide_notification: Cell<Option<glib::JoinHandle<()>>>,
     rename: RefCell<Option<columns::RenameDraft>>,
     menu: RefCell<Option<gtk::Popover>>,
     columns: RefCell<Vec<columns::Column>>,
@@ -79,6 +80,13 @@ impl Ui {
         window.add_css_class("tonic");
         let layout = gtk::Box::new(gtk::Orientation::Vertical, theme.metrics.spacing as i32);
         layout.add_css_class("app-content");
+        let close = gtk::Button::from_icon_name("window-close-symbolic");
+        close.add_css_class("close-control");
+        close.set_halign(gtk::Align::End);
+        close.set_tooltip_text(Some("Close application (Alt+F4)"));
+        close.update_property(&[gtk::accessible::Property::Label("Close application")]);
+        close.set_action_name(Some("win.quit"));
+        layout.append(&close);
         let workspace = gtk::Grid::builder()
             .column_homogeneous(true)
             .column_spacing(theme.metrics.spacing as i32)
@@ -99,24 +107,34 @@ impl Ui {
             .build();
         sidebar_scroll.add_css_class("sidebar-scroll");
         workspace.attach(&sidebar_scroll, 2, 0, 1, 1);
-        layout.append(&workspace);
-        let jobbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        jobbar.set_visible(false);
+        let overlay = gtk::Overlay::new();
+        overlay.set_child(Some(&workspace));
+        overlay.set_vexpand(true);
+        layout.append(&overlay);
+        let notification = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        notification.add_css_class("notification-bubble");
+        notification.set_halign(gtk::Align::End);
+        notification.set_valign(gtk::Align::Start);
+        notification.set_visible(false);
         let status = gtk::Label::new(None);
-        status.set_visible(false);
         status.add_css_class("status");
         status.set_xalign(0.0);
-        status.set_hexpand(true);
+        status.set_wrap(true);
+        status.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        status.set_max_width_chars(40);
+        status.set_lines(4);
         status.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        jobbar.append(&status);
+        notification.append(&status);
+        let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         let progress = gtk::ProgressBar::new();
         progress.set_visible(false);
         progress.set_width_request(140);
         let cancel = gtk::Button::with_label("Cancel");
         cancel.set_visible(false);
-        jobbar.append(&progress);
-        jobbar.append(&cancel);
-        layout.append(&jobbar);
+        controls.append(&progress);
+        controls.append(&cancel);
+        notification.append(&controls);
+        overlay.add_overlay(&notification);
         let pathbar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         pathbar.add_css_class("pathbar");
         let path_entry = gtk::Entry::builder()
@@ -140,7 +158,8 @@ impl Ui {
             status,
             progress,
             cancel,
-            jobbar,
+            notification,
+            hide_notification: Cell::new(None),
             rename: RefCell::new(None),
             menu: RefCell::new(None),
             columns: RefCell::new(vec![]),
@@ -326,15 +345,29 @@ impl Ui {
         self.update_actions();
     }
     fn message(&self, text: &str, error: bool) {
-        let visible = error || self.job.borrow().is_some();
-        self.jobbar.set_visible(visible);
-        self.status.set_visible(visible && !text.is_empty());
+        if let Some(timer) = self.hide_notification.take() {
+            timer.abort();
+        }
+        let busy = self.job.borrow().is_some();
+        self.notification.set_visible(busy || !text.is_empty());
+        self.status.set_visible(!text.is_empty());
         self.status.set_text(text);
         self.status.set_tooltip_text(Some(text));
         if error {
             self.status.add_css_class("error");
         } else {
             self.status.remove_css_class("error");
+        }
+        if !busy && !text.is_empty() {
+            let bubble = self.notification.downgrade();
+            let delay = std::time::Duration::from_secs(if error { 10 } else { 4 });
+            self.hide_notification
+                .set(Some(glib::spawn_future_local(async move {
+                    glib::timeout_future(delay).await;
+                    if let Some(bubble) = bubble.upgrade() {
+                        bubble.set_visible(false);
+                    }
+                })));
         }
     }
     fn navigate(self: &Rc<Self>, path: PathBuf) {
