@@ -299,7 +299,7 @@ def scenario():
     ctrl("a")
     yield
     screenshot("NIRI_TONIC_SCREENSHOT")
-    ctrl("Escape")
+    keys("-M", "alt", "-k", "F4", "-m", "alt")
     yield
     assert process.poll() == 0
     print("WAYLAND PASS: real single/double/Control/range clicks; new shortcuts and disabled legacy keys; numbered paste, rename dialog, direct Delete, favorite menus, column toggle and quit")

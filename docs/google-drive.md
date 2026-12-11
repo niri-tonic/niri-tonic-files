@@ -10,9 +10,9 @@ Use Node.js 22 or newer and `xdg-open` to launch the default browser. This adapt
 uses Node's built-in libraries; it has no npm runtime dependencies.
 
 ```sh
-make install                     # Application and connector sources
+task install                     # Application and connector sources
 # Or, for an already installed application at the same PREFIX:
-make install-google-drive
+task install-google-drive
 ```
 
 When running `./target/release/niri-tonic-files` from the repository, the adapter

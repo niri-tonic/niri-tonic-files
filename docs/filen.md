@@ -10,12 +10,12 @@ Install Node.js 22+ and npm, in addition to the Rust/GTK
 requirements. From this repository:
 
 ```sh
-make filen                      # Install the locked SDK dependencies locally
-make install                    # Install the app and adapter sources
-make install-filen              # Install the SDK runtime under the same PREFIX
+task filen                      # Install the locked SDK dependencies locally
+task install                    # Install the app and adapter sources
+task install-filen              # Install the SDK runtime under the same PREFIX
 ```
 
-For development, `make filen` followed by `cargo run --release --locked` is enough.
+For development, `task filen` followed by `cargo run --release --locked` is enough.
 For another installation prefix, pass the same `PREFIX` to both installation
 targets. No filesystem mount, FUSE service or automatic synchronization is needed.
 

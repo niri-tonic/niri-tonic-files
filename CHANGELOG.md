@@ -4,6 +4,21 @@ All notable changes are documented here using Keep a Changelog and Semantic Vers
 
 ## Unreleased
 
+## [1.1.0] - 2026-12-10
+
+### Added
+
+- Use Alt+F4 to close the window
+- Switch between name and date sorting from the context menu
+- Add a window close button in the upper-left corner
+- Float notifications below the upper-right close button
+
+### Fixed
+
+- Let users drag prompt dialogs by their label
+
+[1.1.0]: https://github.com/niri-tonic/niri-tonic-files/compare/1.0.1...1.1.0
+
 ## [1.0.1] - 2026-11-09
 
 ### Fixed

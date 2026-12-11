@@ -1,0 +1,97 @@
+version: '3'
+
+env:
+  INSTALL_ROOT: '{{.DESTDIR}}{{.PREFIX | default (printf "%s/.local" .HOME)}}'
+  APP_ID: io.github.tdesaules.NiriTonicFiles
+  CARGO: '{{.CARGO | default "cargo"}}'
+  NPM: '{{.NPM | default "npm"}}'
+  PYTHON: '{{.PYTHON | default "python3"}}'
+
+tasks:
+  default:
+    cmds:
+      - task: build
+
+  build:
+    desc: Build the release binary
+    cmds:
+      - '"$CARGO" build --release --locked'
+
+  filen:
+    desc: Install the locked Filen SDK dependencies
+    cmds:
+      - '"$NPM" ci --prefix plugins/filen --omit=dev --ignore-scripts'
+
+  check-filen:
+    desc: Test the Filen adapter
+    cmds:
+      - '"$NPM" test --prefix plugins/filen'
+
+  check-google-drive:
+    desc: Test the Google Drive adapter
+    cmds:
+      - '"$NPM" test --prefix plugins/google-drive'
+
+  check-ci:
+    desc: Test the CI workflow fixtures
+    cmds:
+      - '"$PYTHON" -m unittest discover -s .github/scripts -v'
+
+  check-changelog:
+    desc: Validate the generated changelog
+    cmds:
+      - '"$PYTHON" .github/scripts/check_changelog.py -v'
+
+  check:
+    desc: Check Rust formatting, lint, tests and the desktop entry
+    cmds:
+      - '"$CARGO" fmt --all -- --check'
+      - '"$CARGO" clippy --all-targets --locked -- -D warnings'
+      - '"$CARGO" test --locked'
+      - desktop-file-validate "data/$APP_ID.desktop"
+
+  install-plugin-sources:
+    desc: Install both connector adapters
+    cmds:
+      - |
+        for plugin in filen google-drive; do
+          install -Dm644 -t "$INSTALL_ROOT/share/niri-tonic-files/plugins/$plugin" \
+            plugins/"$plugin"/*.mjs plugins/"$plugin"/package*.json \
+            plugins/"$plugin"/LICENSE* plugins/"$plugin"/README.md
+        done
+
+  install-google-drive:
+    desc: Install the Google Drive adapter
+    cmds:
+      - task: install-plugin-sources
+
+  install-filen:
+    desc: Install the Filen adapter with its SDK runtime
+    cmds:
+      - task: filen
+      - task: install-plugin-sources
+      - |
+        dir="$INSTALL_ROOT/share/niri-tonic-files/plugins/filen"
+        rm -rf "$dir/node_modules"
+        cp -a plugins/filen/node_modules "$dir/node_modules"
+
+  install:
+    desc: Build and install the application and connector sources
+    cmds:
+      - task: build
+      - task: install-plugin-sources
+      - install -Dm755 target/release/niri-tonic-files "$INSTALL_ROOT/bin/niri-tonic-files"
+      - install -Dm644 "data/$APP_ID.desktop" "$INSTALL_ROOT/share/applications/$APP_ID.desktop"
+      - install -Dm644 "data/$APP_ID.svg" "$INSTALL_ROOT/share/icons/hicolor/scalable/apps/$APP_ID.svg"
+      - install -Dm644 -t "$INSTALL_ROOT/share/doc/niri-tonic-files" config.example.yaml docs/{filen,google-drive,secrets,ci-release}.md
+      - install -Dm644 LICENSE "$INSTALL_ROOT/share/licenses/niri-tonic-files/LICENSE"
+      - update-desktop-database "$INSTALL_ROOT/share/applications" || true
+
+  uninstall:
+    desc: Remove the installed application and connector adapters
+    cmds:
+      - rm -f "$INSTALL_ROOT/bin/niri-tonic-files" "$INSTALL_ROOT/share/applications/$APP_ID.desktop" "$INSTALL_ROOT/share/icons/hicolor/scalable/apps/$APP_ID.svg"
+      - rm -f "$INSTALL_ROOT/share/doc/niri-tonic-files/"{config.example.yaml,filen.md,google-drive.md,secrets.md,ci-release.md}
+      - rm -f "$INSTALL_ROOT/share/licenses/niri-tonic-files/LICENSE"
+      - rm -rf "$INSTALL_ROOT/share/niri-tonic-files/plugins/"{filen,google-drive}
+      - update-desktop-database "$INSTALL_ROOT/share/applications" || true

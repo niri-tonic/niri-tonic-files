@@ -32,7 +32,8 @@ entry { background: @surface@; color: @text@; border: 1px solid @border@; border
 .pathbar { border: none; padding: 0; }
 .path { font-family: monospace; border: none; box-shadow: none; outline: none; }
 .path:focus-visible { background: @raised@; outline: none; box-shadow: none; }
-.status { padding: 4px 0; color: @muted@; font-size: 0.85em; }
+.notification-bubble { margin: @spacing@px; padding: @spacing@px; background: @raised@; border: 1px solid @border@; border-radius: @radius@px; }
+.status { color: @text@; font-size: 0.9em; }
 .error { color: @danger@; }
 popover > contents { background: @raised@; color: @text@; border: none; box-shadow: none; border-radius: @radius@px; padding: @spacing@px; }
 popover button { background: transparent; color: @text@; border: none; }

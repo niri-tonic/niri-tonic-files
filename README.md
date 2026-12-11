@@ -46,12 +46,13 @@ Local `file:///` URIs are accepted. The app uses the existing Wayland session; i
 does not start or modify Niri/Dank. A missing config is fine.
 
 ```sh
-make install                    # ~/.local/bin and ~/.local/share
-make install PREFIX=/usr/local  # Requires suitable permissions
-make uninstall
+task install                    # ~/.local/bin and ~/.local/share
+task install PREFIX=/usr/local  # Requires suitable permissions
+task uninstall
 ```
 
-Ensure `~/.local/bin` is on PATH. The desktop entry advertises `inode/directory`
+These commands use [Go Task](https://taskfile.dev/) v3. Run `task --list` to see
+the available tasks. Ensure `~/.local/bin` is on PATH. The desktop entry advertises `inode/directory`
 and can be selected in “Open With”; installation **does not set a default file manager**.
 `DESTDIR` is supported for packaging. GTK handles output changes and scaling.
 
@@ -106,10 +107,16 @@ are used throughout. Set `navigation.animations: false` in YAML to disable anima
 
 ## Interaction
 
-There is no window header or menu bar. **One click opens a folder; two clicks open
+The small × in the upper-right corner closes the application. Notifications float
+below it without moving the panes or path bar. **One click opens a folder; two clicks open
 a file.** Control-click selects without opening. Right-click a selection or empty
 space for file actions. Rename uses the same headerless dialog as file/folder
 creation, prefilled with the current name. Collisions are reported without replacing files.
+
+By default, panes list folders first, then files, each group in alphabetical order.
+Right-click an item or blank space and choose **Sort date** to show the most recently
+modified entries first within each group. Choose **Sort name** to return to A–Z.
+The choice applies to all panes in the window.
 
 | Shortcut | Action |
 | --- | --- |
@@ -121,7 +128,7 @@ creation, prefilled with the current name. Collisions are reported without repla
 | Ctrl+Shift+click | Add the range between the selection anchor and this item |
 | Ctrl+F | Toggle selected folders in favorites, or the current folder if no folders are selected |
 | Ctrl+T | Add a pane showing the current folder when fewer than two are open; otherwise close the active pane |
-| Ctrl+Escape | Close the application |
+| Alt+F4 | Close the application |
 
 Text fields retain normal editing controls; Tab and arrow keys navigate widget
 focus. Clicking blank space clears the selection. Rows show modification dates
