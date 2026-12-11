@@ -171,8 +171,9 @@ or cancellation. See [architecture](docs/architecture.md) for operation guarante
 
 ## Development and scope
 
-The six-job GitHub workflow prepares native AMD64/ARM64 binaries, qualifies the
-exact archives, and publishes stable releases from annotated preparation tags.
+Branch CI builds and tests affected native AMD64/ARM64 binaries. The release
+workflow qualifies its own archives and publishes them from annotated tags.
+Scheduled maintenance runs independently.
 See [CI setup and first release](docs/ci-release.md) for App/bot credentials,
 the explicit initial 1.0.0 release, artifact retention and platform requirements.
 

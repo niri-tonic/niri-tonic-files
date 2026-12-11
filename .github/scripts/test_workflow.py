@@ -73,22 +73,31 @@ class WorkflowPolicy(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # BaseLoader keeps GitHub's 'on' key and all scalar spellings intact.
-        cls.workflow = yaml.load((ROOT / ".github/workflows/main.yml").read_text(), Loader=yaml.BaseLoader)
-        cls.jobs = cls.workflow["jobs"]
+        cls.workflows = {
+            path.stem: yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+            for path in (ROOT / ".github/workflows").glob("*.yml")
+        }
+        cls.jobs = cls.workflows["release"]["jobs"]
 
-    def test_six_jobs_and_independent_maintenance(self):
-        self.assertEqual(set(self.jobs), {"check", "lint", "build", "test", "release", "maintenance"})
-        self.assertEqual(self.workflow["name"], "main")
-        self.assertEqual(set(self.workflow["on"]), {"push", "workflow_dispatch", "schedule"})
-        self.assertEqual(self.jobs["lint"]["needs"], ["check"])
-        self.assertEqual(self.jobs["build"]["needs"], ["check", "lint"])
-        self.assertEqual(self.jobs["test"]["needs"], ["check", "lint", "build"])
+    def test_three_independent_entrypoints(self):
+        main, release, maintenance = (self.workflows[n] for n in ("main", "release", "maintenance"))
+        self.assertEqual(set(self.workflows), {"main", "release", "maintenance"})
+        for name, workflow in self.workflows.items():
+            self.assertEqual(workflow["name"], name)
+        self.assertEqual(main["on"], {"push": {"branches": ["**"]}})
+        self.assertEqual(set(release["on"]), {"push", "workflow_dispatch"})
+        self.assertEqual(release["on"]["push"], {"tags": ["*"]})
+        self.assertEqual(set(maintenance["on"]), {"schedule", "workflow_dispatch"})
+        self.assertEqual(set(main["jobs"]), {"check", "lint", "build", "test"})
+        self.assertEqual(set(self.jobs), set(main["jobs"]) | {"release"})
+        self.assertEqual(set(maintenance["jobs"]), {"maintenance"})
+        self.assertNotIn("needs", maintenance["jobs"]["maintenance"])
+        for workflow in (main, release):
+            self.assertNotIn("if", workflow["jobs"]["check"])
+            for i, job in enumerate(("lint", "build", "test"), 1):
+                self.assertEqual(workflow["jobs"][job]["needs"], ["check", "lint", "build"][:i])
+                self.assertEqual(workflow["jobs"][job]["if"], self.jobs[job]["if"])
         self.assertEqual(self.jobs["release"]["needs"], ["check", "lint", "build", "test"])
-        self.assertNotIn("needs", self.jobs["maintenance"])
-        self.assertIn("github.event_name != 'schedule'", self.jobs["check"]["if"])
-        self.assertIn("github.event_name == 'schedule'", self.jobs["maintenance"]["if"])
-        self.assertEqual(self.workflow["on"]["workflow_dispatch"]["inputs"]["mode"]["options"], ["prepare", "maintenance"])
-        self.assertNotIn("release-tag", self.workflow["on"]["workflow_dispatch"]["inputs"])
 
     def test_selected_phases_must_succeed_and_only_empty_phases_may_skip(self):
         states = ("success", "skipped", "failure", "cancelled")
@@ -157,16 +166,16 @@ class WorkflowPolicy(unittest.TestCase):
                 self.assertEqual(step["if"], "needs.check.outputs.mode == 'prepare'")
 
     def test_operations_use_immutable_dedicated_actions(self):
-        pin = re.compile(r"^(?:actions/(?:checkout|upload-artifact|download-artifact|create-github-app-token)|tdesaules/github-actions/(?:workflow|lint|oci|maintenance)/[a-z-]+)@[0-9a-f]{40}$")
-        for job in self.jobs.values():
+        pin = re.compile(r"^(?:actions/(?:checkout|upload-artifact|download-artifact|create-github-app-token)|tdesaules/github-actions/(?:check|workflow|lint|oci|maintenance)/[a-z-]+)@[0-9a-f]{40}$")
+        for job in (job for flow in self.workflows.values() for job in flow["jobs"].values()):
             self.assertNotIn("continue-on-error", job)
             for step in job["steps"]:
                 self.assertNotIn("run", step)
                 self.assertRegex(step["uses"], pin)
 
     def test_security_reports_are_advisory_and_separate_from_qualified_bytes(self):
-        for name in ("test", "maintenance"):
-            for step in self.jobs[name]["steps"]:
+        for flow, name in (("main", "test"), ("release", "test"), ("maintenance", "maintenance")):
+            for step in self.workflows[flow]["jobs"][name]["steps"]:
                 if any(part in step["uses"] for part in ("/oci/new-sbom@", "/oci/test-vulnerabilities@", "/workflow/summarize-security@")):
                     self.assertEqual(step.get("continue-on-error"), "true")
                 if "/oci/test-vulnerabilities@" in step["uses"]:

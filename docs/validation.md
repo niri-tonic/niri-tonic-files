@@ -71,5 +71,5 @@ The following still need manual or live-service validation:
 
 See [CI and releases](ci-release.md) for native artifact qualification and
 publication. Current execution results are on the repository's
-[Actions page](https://github.com/niri-tonic/niri-tonic-files/actions/workflows/main.yml).
+[Actions page](https://github.com/niri-tonic/niri-tonic-files/actions).
 Hosted GUI checks use headless Weston; the Niri scenarios above run locally.

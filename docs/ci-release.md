@@ -1,12 +1,14 @@
 # CI and binary releases
 
-The single workflow is `.github/workflows/main.yml`, named `main`, with exactly
-six jobs: `check`, `lint`, `build`, `test`, `release`, and `maintenance`.
+Three workflows live in `.github/workflows/`. `main.yml` runs `check`, `lint`,
+`build` and `test` on branch pushes. `release.yml` runs its own qualification
+chain before `release`. `maintenance.yml` runs only `maintenance`.
 Operations use dedicated Docker actions from `tdesaules/github-actions`; checkout,
 artifact transport and GitHub App tokens use the pinned official actions.
-The workflow pins action revisions; catalog actions pin their native image
-digests. Check the
-[Actions page](https://github.com/niri-tonic/niri-tonic-files/actions/workflows/main.yml)
+The workflows pin catalog release `1.9.0` by commit; its Docker actions pin
+their images by digest. The GTK build and test actions cover this application's
+desktop files, Filen and Google Drive adapters, and headless GUI. Check the
+[Actions page](https://github.com/niri-tonic/niri-tonic-files/actions)
 for current execution results.
 
 ## Routing
@@ -111,8 +113,8 @@ HTTPS credential), separate from the job and release-App tokens.
 
 1. Confirm that the `main` branch CI has passed.
 2. Configure the App settings above.
-3. Open the repository's **Actions → main → Run workflow**.
-4. Select branch `main` and mode `prepare`.
+3. Open the repository's **Actions → release → Run workflow**.
+4. Select branch `main`. Leave `initial-release` unchecked for subsequent releases.
 5. The pipeline qualifies AMD64 and ARM64 artifacts, then prepares the next release.
 6. The annotated tag triggers verification and GitHub Release publication.
 
@@ -144,8 +146,11 @@ Missing reports, scanner/database errors and findings remain visible but do not
 block functional CI or publication. No signature is claimed without a configured
 signing identity and successful signing evidence.
 
-Weekly maintenance uses containerized Renovate and link checks. It also rescans
+To run maintenance on demand, use **Actions → maintenance → Run workflow** on
+`main`. Weekly maintenance uses containerized Renovate and link checks. It also rescans
 the current source dependency inventory against updated advisory data; these
 reports are explicitly source-bound, not presented as scans of an old binary.
+The viewer's `read-published-binary-release` action for scheduled binary rescans
+is not available in catalog release `1.9.0`.
 Both manual and scheduled maintenance allow Renovate to create update branches
 and pull requests.

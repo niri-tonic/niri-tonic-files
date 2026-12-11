@@ -1,34 +1,15 @@
 name: main
-
 on:
   push:
     branches: ['**']
-    tags: ['*']
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: Prepare a release or run independent maintenance
-        type: choice
-        required: true
-        default: prepare
-        options: [prepare, maintenance]
-  schedule:
-    - cron: '37 5 * * 1'
-
 permissions:
   contents: read
-
 concurrency:
-  group: >-
-    niri-tonic-files-${{ (github.event_name == 'schedule' ||
-    (github.event_name == 'workflow_dispatch' && inputs.mode == 'maintenance')) && 'maintenance' ||
-    (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && 'release' || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') }}
-
+  group: development-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
-    if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.mode == 'maintenance')
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
@@ -46,19 +27,17 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         id: checkout
         with:
-          # Explicit tag refs preserve annotations; branch runs stay source-bound.
-          ref: ${{ startsWith(github.ref, 'refs/tags/') && github.ref || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Select source-bound checks and release mode
         id: plan
-        uses: tdesaules/github-actions/workflow/plan-rust-gtk-release@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/workflow/plan-rust-gtk-release@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           event: ${{ github.event_name }}
           ref: ${{ github.ref }}
           before: ${{ github.event.before }}
           source-sha: ${{ steps.checkout.outputs.commit }}
-          mode: ${{ inputs.mode }}
           config: cliff.toml
           output: .build/plan.json
       - name: Retain execution plan
@@ -86,30 +65,33 @@ jobs:
           persist-credentials: false
       - name: Rust, GTK resources and connector syntax
         if: matrix.id == 'rust-gtk'
-        uses: tdesaules/github-actions/lint/rust-gtk@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/lint/rust-gtk@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           directory: .
           output: .build/reports/lint/rust-gtk.json
       - name: GitHub workflow syntax
         if: matrix.id == 'actionlint'
-        uses: tdesaules/github-actions/lint/actionlint@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/lint/actionlint@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           files: ${{ toJSON(matrix.files) }}
       - name: YAML syntax and duplicate keys
         if: matrix.id == 'yaml'
-        uses: tdesaules/github-actions/lint/yaml@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/lint/yaml@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           files: ${{ toJSON(matrix.files) }}
       - name: TOML syntax
         if: matrix.id == 'toml'
-        uses: tdesaules/github-actions/lint/toml@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/lint/toml@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           files: ${{ toJSON(matrix.files) }}
       - name: Markdown documentation
         if: matrix.id == 'markdownlint'
-        uses: tdesaules/github-actions/lint/markdownlint@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/lint/markdownlint@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           files: ${{ toJSON(matrix.files) }}
+      - name: Validate Renovate configuration
+        if: matrix.id == 'rust-gtk' && contains(matrix.files, 'renovate.json')
+        uses: tdesaules/github-actions/lint/renovate@be037a8ee89b4431dde66fe72c482b5e9c66d137
       - name: Retain Rust lint report
         if: ${{ always() && matrix.id == 'rust-gtk' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -139,7 +121,7 @@ jobs:
           persist-credentials: false
       - name: Build native binary and untested archive
         id: candidate
-        uses: tdesaules/github-actions/workflow/build-rust-gtk@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/workflow/build-rust-gtk@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           directory: ${{ matrix.directory }}
           source-sha: ${{ needs.check.outputs.source_sha }}
@@ -149,13 +131,13 @@ jobs:
       - name: Transfer exact candidate and untested receipt
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: candidate-${{ matrix.arch }}-${{ github.run_id }}
+          name: candidate-${{ matrix.arch }}-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             ${{ steps.candidate.outputs.archive }}
             ${{ steps.candidate.outputs.receipt }}
           include-hidden-files: true
           if-no-files-found: error
-          overwrite: true
+          overwrite: false
           retention-days: 90
 
   test:
@@ -178,41 +160,22 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ needs.check.outputs.mode == 'publish' && format('refs/tags/{0}', needs.check.outputs.version) || github.sha }}
+          ref: ${{ needs.check.outputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Retrieve this run's candidate
-        if: matrix.source == 'candidate'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: candidate-${{ matrix.arch }}-${{ github.run_id }}
+          name: candidate-${{ matrix.arch }}-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: .build/candidate/${{ matrix.arch }}
-      - name: Verify tag provenance and retrieve immutable prepared artifacts
-        if: matrix.source == 'published'
-        id: released
-        uses: tdesaules/github-actions/workflow/read-binary-release@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          tag: ${{ needs.check.outputs.version }}
-          repository: ${{ github.repository }}
-          token: ${{ github.token }}
-          output: .build/released
-      - name: Checkout the original binary source for tag qualification
-        if: matrix.source == 'published'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ needs.check.outputs.source_sha }}
-          path: .build/source
-          persist-credentials: false
       - name: Qualify exact binary, unit suites and headless Wayland behavior
         id: qualify
-        uses: tdesaules/github-actions/workflow/test-rust-gtk@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/workflow/test-rust-gtk@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
-          directory: ${{ matrix.source == 'published' && '.build/source' || '.' }}
-          source: ${{ matrix.source }}
-          source-run-id: ${{ steps.released.outputs.run_id }}
-          source-run-attempt: ${{ steps.released.outputs.run_attempt }}
-          archive: ${{ format('{0}/niri-tonic-files-{1}-linux-{2}.tar.gz', matrix.source == 'published' && steps.released.outputs[format('{0}_directory', matrix.arch)] || format('.build/candidate/{0}', matrix.arch), needs.check.outputs.version, matrix.arch) }}
-          receipt: ${{ format('{0}/niri-tonic-files-{1}-linux-{2}.tar.gz.receipt.json', matrix.source == 'published' && steps.released.outputs[format('{0}_directory', matrix.arch)] || format('.build/candidate/{0}', matrix.arch), needs.check.outputs.version, matrix.arch) }}
+          directory: .
+          source: candidate
+          archive: .build/candidate/${{ matrix.arch }}/niri-tonic-files-${{ needs.check.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+          receipt: .build/candidate/${{ matrix.arch }}/niri-tonic-files-${{ needs.check.outputs.version }}-linux-${{ matrix.arch }}.tar.gz.receipt.json
           source-sha: ${{ needs.check.outputs.source_sha }}
           version: ${{ needs.check.outputs.version }}
           arch: ${{ matrix.arch }}
@@ -233,7 +196,7 @@ jobs:
         id: sbom
         continue-on-error: true
         timeout-minutes: 10
-        uses: tdesaules/github-actions/oci/new-sbom@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/oci/new-sbom@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           source: dir:${{ steps.qualify.outputs.extracted-root }}
           format: spdx-json
@@ -243,7 +206,7 @@ jobs:
         id: scan
         continue-on-error: true
         timeout-minutes: 15
-        uses: tdesaules/github-actions/oci/test-vulnerabilities@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/oci/test-vulnerabilities@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           sbom: .build/security/${{ matrix.arch }}/sbom.spdx.json
           fail-on: none
@@ -251,7 +214,7 @@ jobs:
       - name: Summarize actual advisory outcomes
         if: ${{ !cancelled() && steps.qualify.outcome == 'success' }}
         continue-on-error: true
-        uses: tdesaules/github-actions/workflow/summarize-security@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
+        uses: tdesaules/github-actions/workflow/summarize-security@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           subject: sha256:${{ steps.qualify.outputs.sha256 }}
           sbom-outcome: ${{ steps.sbom.outcome }}
@@ -279,152 +242,3 @@ jobs:
           if-no-files-found: warn
           overwrite: true
           retention-days: 90
-
-  release:
-    needs: [check, lint, build, test]
-    if: >-
-      ${{ !cancelled() && needs.check.result == 'success' && needs.check.outputs.has_release == 'true' &&
-      (needs.check.outputs.mode == 'prepare' || needs.check.outputs.mode == 'publish') &&
-      ((needs.check.outputs.has_lint == 'true' && needs.lint.result == 'success') ||
-       (needs.check.outputs.has_lint == 'false' && needs.lint.result == 'skipped')) &&
-      ((needs.check.outputs.has_images == 'true' && needs.build.result == 'success') ||
-       (needs.check.outputs.has_images == 'false' && needs.build.result == 'skipped')) &&
-      ((needs.check.outputs.has_tests == 'true' && needs.test.result == 'success') ||
-       (needs.check.outputs.has_tests == 'false' && needs.test.result == 'skipped')) }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ needs.check.outputs.mode == 'publish' && format('refs/tags/{0}', needs.check.outputs.version) || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Download source-bound execution plan
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: ${{ needs.check.outputs.plan_artifact }}
-          path: .build
-      - name: Download this run's complete qualified set
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: qualified-*-${{ github.run_id }}-attempt-${{ github.run_attempt }}
-          path: .build/qualified
-      - name: Create release App token
-        if: needs.check.outputs.mode == 'prepare'
-        id: app-token
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
-        with:
-          app-id: ${{ vars.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-      - name: Prepare metadata and annotated tag from qualified artifacts
-        if: needs.check.outputs.mode == 'prepare'
-        uses: tdesaules/github-actions/workflow/prepare-binary-release@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          repository: ${{ github.repository }}
-          source-sha: ${{ needs.check.outputs.source_sha }}
-          plan: .build/plan.json
-          qualified-directory: .build/qualified
-          config: cliff.toml
-          token: ${{ steps.app-token.outputs.token }}
-      - name: Publish the tag's exact binaries and checksums
-        if: needs.check.outputs.mode == 'publish'
-        uses: tdesaules/github-actions/workflow/publish-binary-release@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          repository: ${{ github.repository }}
-          tag: ${{ needs.check.outputs.version }}
-          qualified-directory: .build/qualified
-          token: ${{ github.token }}
-
-  maintenance:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'maintenance')
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Validate independent maintenance routing
-        id: route
-        uses: tdesaules/github-actions/workflow/plan-rust-gtk-release@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          event: ${{ github.event_name }}
-          ref: ${{ github.ref }}
-          source-sha: ${{ github.sha }}
-          mode: maintenance
-          output: .build/maintenance-plan.json
-      - name: Create shared bot App token for Renovate
-        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
-        id: bot-token
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
-        with:
-          app-id: ${{ vars.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-      - name: Update dependencies using the shared bot App
-        if: ${{ !cancelled() && steps.route.outcome == 'success' && steps.bot-token.outcome == 'success' }}
-        uses: tdesaules/github-actions/maintenance/update-dependencies@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          repository: ${{ github.repository }}
-          token: ${{ steps.bot-token.outputs.token }}
-          dry-run: 'false'
-      - name: Enumerate documentation links
-        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
-        id: files
-        uses: tdesaules/github-actions/workflow/get-changed-files@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          full: 'true'
-          after: ${{ github.sha }}
-      - name: Check documentation links
-        if: ${{ !cancelled() && steps.files.outcome == 'success' && steps.files.outputs.lychee-changed == 'true' }}
-        uses: tdesaules/github-actions/lint/lychee@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          files: ${{ steps.files.outputs.lychee-files }}
-          config: lychee.toml
-      - name: Generate advisory source dependency SBOM
-        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
-        id: sbom
-        continue-on-error: true
-        timeout-minutes: 10
-        uses: tdesaules/github-actions/oci/new-sbom@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          source: dir:.
-          format: spdx-json
-          output: .build/security/source/sbom.spdx.json
-      - name: Rescan source dependencies with current advisory data
-        if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}
-        id: scan
-        continue-on-error: true
-        timeout-minutes: 15
-        uses: tdesaules/github-actions/oci/test-vulnerabilities@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          sbom: .build/security/source/sbom.spdx.json
-          fail-on: none
-          output: .build/security/source/grype.json
-      - name: Summarize actual maintenance scan outcomes
-        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
-        continue-on-error: true
-        uses: tdesaules/github-actions/workflow/summarize-security@fa9bcc8a3595ee3993609ab3b024dd3f085e4232
-        with:
-          subject: git:${{ github.sha }}
-          sbom-outcome: ${{ steps.sbom.outcome }}
-          scan-outcome: ${{ steps.scan.outcome }}
-          sbom: .build/security/source/sbom.spdx.json
-          report: .build/security/source/grype.json
-          output: .build/security/source/summary.json
-      - name: Retain advisory maintenance reports
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: maintenance-security-${{ github.run_id }}
-          path: .build/security/source/
-          include-hidden-files: true
-          if-no-files-found: warn
-          overwrite: true

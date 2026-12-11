@@ -1,0 +1,92 @@
+name: maintenance
+on:
+  schedule:
+    - cron: '37 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: binary-maintenance
+  cancel-in-progress: false
+jobs:
+  maintenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate independent maintenance routing
+        id: route
+        uses: tdesaules/github-actions/check/test-maintenance-event@be037a8ee89b4431dde66fe72c482b5e9c66d137
+      - name: Create shared bot App token for Renovate
+        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
+        id: bot-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+      - name: Update dependencies using the shared bot App
+        if: ${{ !cancelled() && steps.route.outcome == 'success' && steps.bot-token.outcome == 'success' }}
+        uses: tdesaules/github-actions/maintenance/update-dependencies@be037a8ee89b4431dde66fe72c482b5e9c66d137
+        with:
+          repository: ${{ github.repository }}
+          token: ${{ steps.bot-token.outputs.token }}
+          dry-run: 'false'
+      - name: Enumerate documentation links
+        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
+        id: files
+        uses: tdesaules/github-actions/workflow/get-changed-files@be037a8ee89b4431dde66fe72c482b5e9c66d137
+        with:
+          full: 'true'
+          after: ${{ github.sha }}
+      - name: Check documentation links
+        if: ${{ !cancelled() && steps.files.outcome == 'success' && steps.files.outputs.lychee-changed == 'true' }}
+        uses: tdesaules/github-actions/lint/lychee@be037a8ee89b4431dde66fe72c482b5e9c66d137
+        with:
+          files: ${{ steps.files.outputs.lychee-files }}
+          config: lychee.toml
+      - name: Generate advisory source dependency SBOM
+        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
+        id: sbom
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: tdesaules/github-actions/oci/new-sbom@be037a8ee89b4431dde66fe72c482b5e9c66d137
+        with:
+          source: dir:.
+          format: spdx-json
+          output: .build/security/source/sbom.spdx.json
+      - name: Rescan source dependencies with current advisory data
+        if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}
+        id: scan
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: tdesaules/github-actions/oci/test-vulnerabilities@be037a8ee89b4431dde66fe72c482b5e9c66d137
+        with:
+          sbom: .build/security/source/sbom.spdx.json
+          fail-on: none
+          output: .build/security/source/grype.json
+      - name: Summarize actual maintenance scan outcomes
+        if: ${{ !cancelled() && steps.route.outcome == 'success' }}
+        continue-on-error: true
+        uses: tdesaules/github-actions/workflow/summarize-security@be037a8ee89b4431dde66fe72c482b5e9c66d137
+        with:
+          subject: git:${{ github.sha }}
+          sbom-outcome: ${{ steps.sbom.outcome }}
+          scan-outcome: ${{ steps.scan.outcome }}
+          sbom: .build/security/source/sbom.spdx.json
+          report: .build/security/source/grype.json
+          output: .build/security/source/summary.json
+      - name: Retain advisory maintenance reports
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: maintenance-security-${{ github.run_id }}
+          path: .build/security/source/
+          include-hidden-files: true
+          if-no-files-found: warn
+          overwrite: true
