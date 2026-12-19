@@ -80,13 +80,6 @@ impl Ui {
         window.add_css_class("tonic");
         let layout = gtk::Box::new(gtk::Orientation::Vertical, theme.metrics.spacing as i32);
         layout.add_css_class("app-content");
-        let close = gtk::Button::from_icon_name("window-close-symbolic");
-        close.add_css_class("close-control");
-        close.set_halign(gtk::Align::End);
-        close.set_tooltip_text(Some("Close application (Alt+F4)"));
-        close.update_property(&[gtk::accessible::Property::Label("Close application")]);
-        close.set_action_name(Some("win.quit"));
-        layout.append(&close);
         let workspace = gtk::Grid::builder()
             .column_homogeneous(true)
             .column_spacing(theme.metrics.spacing as i32)
@@ -98,15 +91,32 @@ impl Ui {
         panes.set_vexpand(true);
         panes.set_homogeneous(true);
         workspace.attach(&panes, 0, 0, 2, 1);
+        let right = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        right.add_css_class("sidebar");
+        let heading = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let title = gtk::Label::new(window.title().as_deref());
+        title.add_css_class("column-title");
+        title.set_hexpand(true);
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        heading.append(&title);
+        let close = gtk::Button::from_icon_name("window-close-symbolic");
+        close.add_css_class("close-control");
+        close.set_tooltip_text(Some("Close application (Alt+F4)"));
+        close.update_property(&[gtk::accessible::Property::Label("Close application")]);
+        close.set_action_name(Some("win.quit"));
+        heading.append(&close);
+        right.append(&heading);
         let sidebar = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        sidebar.add_css_class("sidebar");
         let sidebar_scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .hexpand(true)
+            .vexpand(true)
             .child(&sidebar)
             .build();
         sidebar_scroll.add_css_class("sidebar-scroll");
-        workspace.attach(&sidebar_scroll, 2, 0, 1, 1);
+        right.append(&sidebar_scroll);
+        workspace.attach(&right, 2, 0, 1, 1);
         let overlay = gtk::Overlay::new();
         overlay.set_child(Some(&workspace));
         overlay.set_vexpand(true);
@@ -114,7 +124,7 @@ impl Ui {
         let notification = gtk::Box::new(gtk::Orientation::Vertical, 4);
         notification.add_css_class("notification-bubble");
         notification.set_halign(gtk::Align::End);
-        notification.set_valign(gtk::Align::Start);
+        notification.set_valign(gtk::Align::End);
         notification.set_visible(false);
         let status = gtk::Label::new(None);
         status.add_css_class("status");
