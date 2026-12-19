@@ -4,6 +4,14 @@ All notable changes are documented here using Keep a Changelog and Semantic Vers
 
 ## Unreleased
 
+## [1.1.2] - 2026-12-19
+
+### Fixed
+
+- Move the window close button into the sidebar
+
+[1.1.2]: https://github.com/niri-tonic/niri-tonic-files/compare/1.1.1...1.1.2
+
 ## [1.1.1] - 2026-12-11
 
 ### Fixed
